@@ -21,7 +21,7 @@
   <article class="post">
     <span class="post-meta"><time datetime="2026-10-31T01:00:00.000Z" itemprop="datePublished">2026-10-31</time></span>
     <h1 class="post-title">技术跟踪周报：Agentic SRE、Android 可观测性与 AI 工程</h1>
-    <section class="post-content"><p><strong>更新于 2026-11-20 · 每周五北京时间 12:00 汇总</strong></p>
+    <section class="post-content"><p><strong>更新于 2026-11-27 · 每周五北京时间 12:00 汇总</strong></p>
 <p>五条跟踪线正在汇合到同一个问题：<strong>怎样让 Agent 获得足够的故障证据，采取受控行动，并用独立检查证明结果有效？</strong> 本页保留历史里程碑，在顶部增补每周变化。同一成果跨专题出现时只展开一次。</p>
 <p>首期回溯已取得并可核验的 2026 年 9—10 月跟踪记录；Skill 专题同时补入相关论文的早期版本脉络。下面的“跟踪日期”表示当时收录时间，不等于材料首发日期。仅有历史摘要、尚不能重新核对的细节不作为已确认成果。</p>
 <h2 id="五项跟踪概览"><a href="#五项跟踪概览" class="headerlink" title="五项跟踪概览"></a>五项跟踪概览</h2><style>
@@ -44,17 +44,17 @@
 <tbody><tr>
 <td><a href="#sre">Agentic SRE 进展</a></td>
 <td>11 月 15 日</td>
-<td>收录 SRE 第二版对照阅读与既有判断修正，链接独立文章</td>
+<td>本周无新条目；保留对照阅读及历史结论</td>
 </tr>
 <tr>
 <td><a href="#android">Android可观测进展</a></td>
-<td>11 月 20 日</td>
-<td>3 项跟踪材料，加核验取得 CoreCapture 全文，共 4 项，见<a href="#week-2026-11-20">本周摘要</a></td>
+<td>11 月 27 日</td>
+<td>OTel Android 1.9.0、启动 ANR 复盘，共 2 项，见<a href="#week-2026-11-27">本周摘要</a></td>
 </tr>
 <tr>
 <td><a href="#lpc">LPC 2026 SRE 跟踪</a></td>
-<td>11 月 20 日</td>
-<td>DAMON RFC、Futex PING 与 BPF Verifier；区分新实现和补读</td>
+<td>11 月 27 日</td>
+<td>采样污染修复、DAMON 压测、Verifier 与 RV64 私有栈，共 4 项</td>
 </tr>
 <tr>
 <td><a href="#coding">Android&#x2F;Chromium AI Coding</a></td>
@@ -69,7 +69,62 @@
 </tbody></table>
 </div>
 
-<p>Android 可观测性历史中也出现过暂停提示，但其后仍有 11 月 20 日更新。这里按实际收到的内容记账，不据此推断原定时任务当前是否启用。</p>
+<p>Android 可观测性历史中也出现过暂停提示，但其后仍有 11 月 27 日更新。这里按实际收到的内容记账，不据此推断原定时任务当前是否启用。</p>
+<p><a id="week-2026-11-27"></a></p>
+<h2 id="2026-11-27：先确认采集可信，再让-Agent-推理"><a href="#2026-11-27：先确认采集可信，再让-Agent-推理" class="headerlink" title="2026-11-27：先确认采集可信，再让 Agent 推理"></a>2026-11-27：先确认采集可信，再让 Agent 推理</h2><p>本期汇总 <strong>11 月 21—27 日北京时间 12:00</strong> 已取得的记录，收录 <strong>6 项</strong>：Android 2 项、LPC 相关上游进展 4 项。Android 两项是本周补录的近期材料；内核条目分别标明提交、合入和测试日期。Agentic SRE、AI Coding、Skill 没有新条目。</p>
+<p><strong>优先读 eBPF 采样修复与 DAMON 压测。</strong> 前者把别的线程寄存器当成当前现场，后者在竞争时把“无法确认”计成“未匹配”。它们说明，自动诊断除了检查证据够不够，还要检查证据是否被采错、是否因采集失败而缺失。</p>
+<h3 id="1-eBPF-采样：修复跨线程寄存器污染"><a href="#1-eBPF-采样：修复跨线程寄存器污染" class="headerlink" title="1. eBPF 采样：修复跨线程寄存器污染"></a>1. eBPF 采样：修复跨线程寄存器污染</h3><p><strong>11 月 26 日跟踪；11 月 24 日 UTC 合入 bpf-next（<code>4c815ad</code>）。</strong> raw tracepoint 等程序使用的 <code>bpf_perf_event_output()</code>、<code>bpf_get_stackid()</code>、<code>bpf_get_stack()</code> 曾共享 per-CPU 寄存器槽。任务被抢占后按非后进先出顺序退出，可能取到其他任务的寄存器。修复改用 helper 自身栈上的 <code>pt_regs</code>，并单独限制嵌套深度。<a target="_blank" rel="noopener" href="https://kernel.googlesource.com/pub/scm/linux/kernel/git/bpf/bpf-next/+/4c815ad86a28527ad47e88268de12bf838e28591">合入说明与复现</a></p>
+<p>作者在 <strong>x86-64、完全抢占、调试配置，5 轮各 10 秒</strong>的复现中，错误采样 IP 从每程序 7–18 次降到 0，两个取栈 helper 的空栈分别从 362–535、168–364 次降到 0。这是指定压力场景的修复证据。对线程归因和火焰图，值得增加“样本是否属于当前线程”的验证，而不只统计采样数量。</p>
+<h3 id="2-DAMON：竞争时的“未匹配”不是不存在"><a href="#2-DAMON：竞争时的“未匹配”不是不存在" class="headerlink" title="2. DAMON：竞争时的“未匹配”不是不存在"></a>2. DAMON：竞争时的“未匹配”不是不存在</h3><p><strong>11 月 27 日跟踪；11 月 24 日发布 27 补丁 v2，25—26 日出现测试与回复。</strong> 相比上周 RFC，修订记录已包含越界写入、过滤器字段、队列索引及 <code>addr_unit</code> 转换修复；测试者报告在 <code>mm-new</code> 中验证了 v2。进展已到开发分支测试阶段。<a target="_blank" rel="noopener" href="https://lore-kernel.gnuweeb.org/linux-mm/20261124153636.91854-1-sj@kernel.org/T/">补丁、修订记录与完整讨论</a></p>
+<p>独立测试使用 <strong>x86-64 虚拟机、8 CPU、4 GiB 内存、两个 NUMA 节点</strong>，持续提交覆盖目标范围的报告。队列锁忙时，查询返回未找到，而不是未知，造成以下结果：</p>
+<table>
+<thead>
+<tr>
+<th>写入负载</th>
+<th align="right">正向匹配率</th>
+<th align="right">反向匹配率</th>
+<th align="right">提交被拒绝比例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1 写入者，每毫秒一次</td>
+<td align="right">99.5%</td>
+<td align="right">0.5%</td>
+<td align="right">0.1%</td>
+</tr>
+<tr>
+<td>1 写入者，连续提交</td>
+<td align="right">45.5%</td>
+<td align="right">55.3%</td>
+<td align="right">0.2%</td>
+</tr>
+<tr>
+<td>4 写入者，连续提交</td>
+<td align="right">49.0%</td>
+<td align="right">51.3%</td>
+<td align="right">60.2%</td>
+</tr>
+<tr>
+<td>16 写入者，连续提交</td>
+<td align="right">15.6%</td>
+<td align="right">84.9%</td>
+<td align="right">79.9%</td>
+</tr>
+</tbody></table>
+<p>正、反向探针的预期分别为 100% 和 0%；表中是各自采样结果，不应强行视为同一批样本的互补比例。维护者解释这是当前匹配语义；双方随后同意，极高提交率主要面向未来硬件采样器，普通 sysfs 用户报告通常没有这么密集。降低提交频率可缓解，后续同步机制仍待讨论。</p>
+<p><strong>整理结论：</strong> 给自动诊断的证据应区分“确认存在”“确认不存在”“无法确认”和“数据丢失”。这是从本例提炼的设计建议；不能让采集失败自动变成排除某个根因的反证。</p>
+<h3 id="3-OpenTelemetry-Android-1-9-0：让检测器持续工作"><a href="#3-OpenTelemetry-Android-1-9-0：让检测器持续工作" class="headerlink" title="3. OpenTelemetry Android 1.9.0：让检测器持续工作"></a>3. OpenTelemetry Android 1.9.0：让检测器持续工作</h3><p><strong>11 月 27 日补录；版本发布于 11 月 19 日 18:16 UTC。</strong> ANR 上报异常不再终止周期检测，生命周期埋点异常不再传播到应用主线程；重复安装／卸载的监听器问题及慢帧监控强引用 Activity 的问题也已修复。磁盘缓冲初始化异常时改为无磁盘缓冲导出，后者不提供磁盘留存能力。<a target="_blank" rel="noopener" href="https://github.com/open-telemetry/opentelemetry-android/releases/tag/v1.9.0">官方发布说明</a></p>
+<p>Native crash 恢复也增加退出条件：每个读取／清理阶段最多 3 次失败或 24 小时；快照读取耗尽可退回仅 marker 的事件，marker 读取耗尽则不再上报。使用时应把这些路径计入证据缺失分析。</p>
+<p>升级还要核对构建条件：一般模块 AAR 的 <code>minCompileSdk</code> 升至 <strong>36</strong>，<code>android-agent</code>、<code>okhttp3-agent</code> 为 <strong>37</strong>。发布说明列出的构建组合为 Kotlin 2.1（使用 <code>coroutines-library</code> 时 2.3）、AGP 8.12.0、Gradle 8.13、<code>compileSdk</code> 37、JDK 17；这是编译要求，不是设备最低 Android 版本。</p>
+<h3 id="4-启动-ANR：先区分少启动与启动更快"><a href="#4-启动-ANR：先区分少启动与启动更快" class="headerlink" title="4. 启动 ANR：先区分少启动与启动更快"></a>4. 启动 ANR：先区分少启动与启动更快</h3><p><strong>11 月 27 日补录 Stippl CTO 工程复盘。</strong> 页面关联版本发布日期为 <strong>11 月 14 日</strong>，分析截至 <strong>11 月 18 日</strong>，文章首发日期未单列。完整栈显示 Firebase、Mapbox 在 <code>Application.onCreate</code> 之前初始化；每 15 分钟的后台唤醒也会支付这笔启动成本。<a target="_blank" rel="noopener" href="https://latest.stippl.io/news/android-anr-at-startup">工程复盘</a></p>
+<p>最有价值的是分版本对照：<strong>3.1.13 先取消无任务时的周期唤醒，Firebase／应用初始化类 ANR 已降至零观测值；3.1.14 才移除未用 SDK 并延迟地图初始化。</strong> 因此主要改善先发生在减少启动次数之后，不能全部归给 SDK 优化。后一个版本当时只有四天观察，属于产品团队的分版本观察结果。</p>
+<p>延迟初始化还曾引入新的启动挂起：移除启动钩子后，位置模块仍依赖它设置的上下文。对启动问题，应同时检查触发来源、启动频率和初始化依赖，避免只按最终栈中的 SDK 名称归因。</p>
+<h3 id="5-BPF-Verifier：从补丁讨论推进到-bpf-next"><a href="#5-BPF-Verifier：从补丁讨论推进到-bpf-next" class="headerlink" title="5. BPF Verifier：从补丁讨论推进到 bpf-next"></a>5. BPF Verifier：从补丁讨论推进到 bpf-next</h3><p><strong>11 月 24 日跟踪；11 月 21 日 UTC 合入（<code>9867c61</code>）。</strong> 新实现结合多轮验证、数值关系方程与按需分离状态：先合并，遇到无法证明的路径，再沿依赖提高精度。随后 7 个修复也有上游应用记录，涉及构建、合法程序误拒、错误路径日志等。<a target="_blank" rel="noopener" href="https://linux.googlesource.com/linux/kernel/git/bpf/bpf-next/+/9867c61abbd44f7053a871566b3d982f62c6d8dc">主合入记录</a> · <a target="_blank" rel="noopener" href="https://kernelthread.org/t/20261121221344.3958866-1-alexei.starovoitov%40gmail.com">后续修复与应用回执</a></p>
+<p>作者比较 <strong>6,005 个程序的 331,763 个构建实例</strong>，这些实例在三个版本中都能加载：平均验证耗时从 Linux <strong>7.4-rc3 的 23.2 ms</strong>，到此前 bpf-next 基线的 <strong>10.3 ms</strong>，再到新实现的 <strong>5.2 ms</strong>。相对 7.4-rc3 约减少 77.6%。其中两项前置分析优化已能把 bpf-next 的均值降到 6.1 ms，不能将全部加速都归于状态合并。</p>
+<p>本期更新的是开发分支合入状态与新的作者基准；上周 v2 的 18,458 程序数据保留在原日期下，两组测试不混用。这里衡量的是<strong>加载时验证成本</strong>，采集程序运行开销需要另测。</p>
+<h3 id="6-RISC-V：RV64-BPF-私有栈支持合入"><a href="#6-RISC-V：RV64-BPF-私有栈支持合入" class="headerlink" title="6. RISC-V：RV64 BPF 私有栈支持合入"></a>6. RISC-V：RV64 BPF 私有栈支持合入</h3><p><strong>11 月 26 日跟踪并于当天 01:09 UTC 合入 bpf-next（<code>486b5ce</code>）。</strong> RV64 JIT 加入私有栈支持，解除 sched_ext 因该能力缺失而无法加载的障碍；RV32 保持原行为。<a target="_blank" rel="noopener" href="https://kernel.googlesource.com/pub/scm/linux/kernel/git/bpf/bpf-next/+/486b5ce7184f7449ef2fe1e951455b0b8a114060">合入说明与测试</a></p>
+<p>作者在 QEMU RV64 的 SMP／UP 配置运行测试；SMP 的 sched_ext 40 项通过 39 项，剩余 <code>enable_cmask</code> 因缺少 BPF Arena 参数支持失败。这提供了跨架构功能验证，尚未提供目标设备性能结果。</p>
+<p><strong>其他状态：</strong> LPC 11 月 21、25 日复查无独立新增；本次核对的 <a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2451/">Tencent Agentic Network Observability</a> 与 <a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2622/">BPF-Based Snapshots</a> 页面仍无演示附件。SRE、AI Coding、Skill 本周无新条目，原暂停记录和全部历史继续保留。</p>
 <p><a id="week-2026-11-20"></a></p>
 <h2 id="2026-11-20：先分清证据，再谈自动诊断"><a href="#2026-11-20：先分清证据，再谈自动诊断" class="headerlink" title="2026-11-20：先分清证据，再谈自动诊断"></a>2026-11-20：先分清证据，再谈自动诊断</h2><p>本期覆盖 <strong>11 月 14—20 日北京时间 12:00</strong> 已取得的记录，共收录 <strong>8 项</strong>：SRE 对照阅读 1 项、Android 与诊断研究 4 项、LPC 后续实现及补充阅读 3 项。它们包含新研究、文档更新和旧材料补读，下面分别标明日期；AI Coding 与 Skill 原跟踪没有新条目。</p>
 <p><strong>最值得先读 CoreCapture。</strong> 此前只能跟踪录用信息和 DOI，本次已从作者主页取得公开全文，能够核对方法、实验及部署范围。它回答的是“怎样少上传一些 trace，同时留下诊断所需上下文”，并非无成本地持续采集所有故障。</p>
@@ -175,6 +230,8 @@
 </li>
 <li><p><strong>11-20 跟踪｜View 线程违规现场取证。</strong> 收录 11 月 19 日更新的 Android 官方调试指南，区分 Android 17 的屏障修复与应用线程约束，详见<a href="#week-2026-11-20">11 月 20 日摘要</a>。</p>
 </li>
+<li><p><strong>11-27 跟踪｜检测器可靠性与启动归因。</strong> 补录 11 月 19 日发布的 OTel Android 1.9.0，以及数据截至 11 月 18 日的 Stippl 启动 ANR 复盘，见<a href="#week-2026-11-27">11 月 27 日摘要</a>。</p>
+</li>
 </ul>
 <h3 id="研究历史：哪些机制值得迁移"><a href="#研究历史：哪些机制值得迁移" class="headerlink" title="研究历史：哪些机制值得迁移"></a>研究历史：哪些机制值得迁移</h3><p>以下研究大多来自云、微服务、Agent 或 GPU 系统；对 Android 的意义是方法参考，实验结果保留在其原场景内。</p>
 <ul>
@@ -227,6 +284,10 @@
 </li>
 <li><p><strong>11-17、20｜DAMON、Futex 与 BPF 后续。</strong> 新增 DAMON RFC 及作者确认的 AI 审查反馈，补读 Futex PING 和 BPF Verifier 原始提案；两篇 LWN 新解读保留为阅读线索，技术结论依据可读原始邮件，详见<a href="#week-2026-11-20">11 月 20 日摘要</a>。腾讯与 BPF-Based Snapshots 官方页面仍无演示附件。</p>
 </li>
+<li><p><strong>11-21、25｜复查无独立新增。</strong> 保留既有报告材料。</p>
+</li>
+<li><p><strong>11-24、26、27｜采集正确性与开发分支实现。</strong> 收录 eBPF 采样污染修复、DAMON v2 压测、Verifier 新实现与 RV64 私有栈；将此前提案推进情况记入<a href="#week-2026-11-27">11 月 27 日摘要</a>，不将开发分支等同于正式发行版。</p>
+</li>
 </ul>
 <p><strong>累计判断：</strong> 固定预算下优先记录决定因果判断的事件：对象身份、关键状态变化、等待关系、调度上下文与独立恢复检查。</p>
 <p><a id="coding"></a></p>
@@ -256,6 +317,8 @@
 </ol>
 <p>这组设计的首要价值是让“为什么改、改后是否更好、出了问题如何撤回”都能回答。</p>
 <h2 id="更新记录"><a href="#更新记录" class="headerlink" title="更新记录"></a>更新记录</h2><ul>
+<li><p><strong>2026-11-27：收录 6 项。</strong> Android 2 项、LPC 相关上游进展 4 项；重点记录采样污染与竞争缺失，更新 DAMON、BPF Verifier 的阶段及评测条件。SRE、AI Coding、Skill 无新条目，历史内容保留。</p>
+</li>
 <li><p><strong>2026-11-20：收录 8 项。</strong> 其中 SRE 阅读整理 1 项、Android 与诊断研究 4 项、LPC 后续及补读 3 项；取得 CoreCapture 全文并更新材料状态，区分作者实验、内部 Beta 部署、提案代码与补充阅读。保留所有历史，AI Coding 与 Skill 无新条目。</p>
 </li>
 <li><p><strong>2026-11-13：补录 2 项。</strong> 新收录官方 ANR 案例与 DiagDBench 评测，分别标明材料更新／发布日期；记录 LPC 三次无新增复查，其余三项无新条目，保留此前全部周摘要与历史。</p>
