@@ -21,7 +21,7 @@
   <article class="post">
     <span class="post-meta"><time datetime="2026-10-31T01:00:00.000Z" itemprop="datePublished">2026-10-31</time></span>
     <h1 class="post-title">技术跟踪周报：Agentic SRE、Android 可观测性与 AI 工程</h1>
-    <section class="post-content"><p><strong>更新于 2026-11-27 · 每周五北京时间 12:00 汇总</strong></p>
+    <section class="post-content"><p><strong>更新于 2026-12-04 · 每周五北京时间 12:00 汇总</strong></p>
 <p>五条跟踪线正在汇合到同一个问题：<strong>怎样让 Agent 获得足够的故障证据，采取受控行动，并用独立检查证明结果有效？</strong> 本页保留历史里程碑，在顶部增补每周变化。同一成果跨专题出现时只展开一次。</p>
 <p>首期回溯已取得并可核验的 2026 年 9—10 月跟踪记录；Skill 专题同时补入相关论文的早期版本脉络。下面的“跟踪日期”表示当时收录时间，不等于材料首发日期。仅有历史摘要、尚不能重新核对的细节不作为已确认成果。</p>
 <h2 id="五项跟踪概览"><a href="#五项跟踪概览" class="headerlink" title="五项跟踪概览"></a>五项跟踪概览</h2><style>
@@ -48,13 +48,13 @@
 </tr>
 <tr>
 <td><a href="#android">Android可观测进展</a></td>
-<td>11 月 27 日</td>
-<td>OTel Android 1.9.0、启动 ANR 复盘，共 2 项，见<a href="#week-2026-11-27">本周摘要</a></td>
+<td>12 月 4 日</td>
+<td>新增 SIRCA，深化 CoreCapture 边界；更新后有暂停记录</td>
 </tr>
 <tr>
-<td><a href="#lpc">LPC 2026 SRE 跟踪</a></td>
-<td>11 月 27 日</td>
-<td>采样污染修复、DAMON 压测、Verifier 与 RV64 私有栈，共 4 项</td>
+<td><a href="#lpc">LPC／SREcon 技术跟踪</a></td>
+<td>12 月 4 日</td>
+<td>补入会议材料与 BPF 后续；SEVBot 跨专题去重，见<a href="#week-2026-12-04">本周摘要</a></td>
 </tr>
 <tr>
 <td><a href="#coding">Android&#x2F;Chromium AI Coding</a></td>
@@ -69,7 +69,45 @@
 </tbody></table>
 </div>
 
-<p>Android 可观测性历史中也出现过暂停提示，但其后仍有 11 月 27 日更新。这里按实际收到的内容记账，不据此推断原定时任务当前是否启用。</p>
+<p>暂停记录与后续材料分别保留；有后续更新不代表原定时任务当前仍启用。</p>
+<p><a id="week-2026-12-04"></a></p>
+<h2 id="2026-12-04：把诊断知识、原始证据与验证闭环接起来"><a href="#2026-12-04：把诊断知识、原始证据与验证闭环接起来" class="headerlink" title="2026-12-04：把诊断知识、原始证据与验证闭环接起来"></a>2026-12-04：把诊断知识、原始证据与验证闭环接起来</h2><p>本期汇总 <strong>11 月 28 日—12 月 4 日北京时间 12:00</strong> 已取得的记录：新增／补录 <strong>12 项</strong>，另深化 <strong>SEVBot、CoreCapture 两项历史条目</strong>。会议专题开始纳入 SREcon，仍归入原来的第三条跟踪线。多数会议材料来自今年 3 月或 10 月，本周是补读日期，不是首发日期。</p>
+<p><strong>优先读 SEVBot 和两类回放。</strong> 前者解释为什么要把诊断经验做成团队可复用的能力，而不是继续扩大一个万能 Agent；后者提醒我们，重放遥测、重放控制面和执行真实修复，验证的是不同问题。</p>
+<h3 id="1-SEVBot：从一个万能助手，转向共享的可靠性能力"><a href="#1-SEVBot：从一个万能助手，转向共享的可靠性能力" class="headerlink" title="1. SEVBot：从一个万能助手，转向共享的可靠性能力"></a>1. SEVBot：从一个万能助手，转向共享的可靠性能力</h3><p><strong>12 月 1 日补读；演讲于 10 月 14 日。</strong> 本次取得 28 页官方讲义及讲者备注，补齐首期“PDF 未读”的缺口。SEVBot 从旁观总结走向通用调查后，工具数量、权限需求和团队指令冲突逐渐成为负担。OpenAI 团队转而支持各团队已有 Agent：共享事故处理 Skill、沟通规范、调查反馈和评估机制；<code>ask_for_help</code> 让取证失败能明确交还给人。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_guenther.pdf">官方讲义</a></p>
+<p><strong>已用于事故协作的助手，与新探索要分开。</strong> “临时告警”仍是实验：编写代码时形成验收条件，部署后让告警通知 Agent 检查潜在问题。这不是已完成生产验证的自动修复闭环；讲义也未给出统一的诊断准确率或 MTTR 改善数字。</p>
+<h3 id="2-人类排障与-CAST：不要只找离症状最近的原因"><a href="#2-人类排障与-CAST：不要只找离症状最近的原因" class="headerlink" title="2. 人类排障与 CAST：不要只找离症状最近的原因"></a>2. 人类排障与 CAST：不要只找离症状最近的原因</h3><p><strong>12 月 1 日补读两份报告。</strong> Laura Nolan 的 <strong>10 月 13 日</strong>演讲讨论专家如何建立临时系统模型、提出解释，并用矛盾证据修改解释。有效调查依赖领域知识和对系统的检查能力，而不只是把更多日志放进上下文。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_nolan.pdf">Nolan 讲义</a></p>
+<p>Ruben Barroso 的 <strong>3 月 25 日</strong>报告，用 Google Maps 地名错误事件说明 CAST 如何越过最近的触发链，检查系统控制、反馈和环境条件。它是生产事故复盘方法的案例；Nolan 则研究人类排障，两者都不是 LLM 诊断效果测试。<a target="_blank" rel="noopener" href="https://www.usenix.org/conference/srecon26americas/presentation/barroso">Google CAST 案例</a></p>
+<p><strong>整理建议：</strong> 诊断报告同时列出当前解释、尚不能解释的证据，以及能区分候选原因的下一步检查。恢复服务与防止复发也应分别验收。</p>
+<h3 id="3-三种评测：检测静默错误、找全根因、追查-Agent-自身失误"><a href="#3-三种评测：检测静默错误、找全根因、追查-Agent-自身失误" class="headerlink" title="3. 三种评测：检测静默错误、找全根因、追查 Agent 自身失误"></a>3. 三种评测：检测静默错误、找全根因、追查 Agent 自身失误</h3><ul>
+<li><p><strong>TrainCheck｜12 月 2 日补读，研究发表于 OSDI 2025。</strong> 从正常训练轨迹学习带前提条件的不变量，再选择性检查。作者复现的 20 个静默训练错误中检出 <strong>18 个</strong>；SREcon 讲义报告其中 <strong>10 个精确定位根因</strong>，另发现 6 个未知缺陷。结果属于训练系统实验，不能直接外推到手机故障；启发是检查工作是否做对，而不只看进程或 GPU 是否忙碌。<a target="_blank" rel="noopener" href="https://www.usenix.org/conference/osdi25/presentation/jiang">论文入口</a> · <a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_jiang.pdf">SREcon 讲义</a></p>
+</li>
+<li><p><strong>ITBench-AA｜12 月 2 日补读，5 月 27 日发布。</strong> 在统一 Harness 下，对 <strong>59 个 Kubernetes 故障快照任务各重复 3 次</strong>。漏掉任何真实根因，该次得分为零；全部找齐后才按精确率计分。它同时惩罚漏诊与乱列嫌疑项。报告发现更长调查轨迹未必更准，还可能误把故障注入机制或伴随症状列为根因；这是离线快照诊断，不能当作在线修复成绩，也不与旧 ITBench 不同口径的数字直接比较。<a target="_blank" rel="noopener" href="https://artificialanalysis.ai/articles/itbench-aa-launch">联合发布与评分规则</a></p>
+</li>
+<li><p><strong>SIRCA｜12 月 4 日跟踪，11 月 28 日 v1。</strong> 从负面反馈出发，区分错误引入、传播与表现，再用 LLM 判断假设修复能否消除问题。在 <strong>50 条无线网络运维／优化 Agent 轨迹</strong>上，轨迹平均 F1 为 <strong>23.30%</strong>，比最强基线相对提升 9.58%；但精确率 19.56% 低于该基线的 23.21%。它减少漏诊的同时保留了更多错误候选，且“静态干预”没有重新执行 Agent。<a target="_blank" rel="noopener" href="https://arxiv.org/html/2611.38588v1">论文 v1</a></p>
+</li>
+</ul>
+<h3 id="4-CVSHealth-与-Rubrik：先知道数据怎么用，再决定保留多少"><a href="#4-CVSHealth-与-Rubrik：先知道数据怎么用，再决定保留多少" class="headerlink" title="4. CVSHealth 与 Rubrik：先知道数据怎么用，再决定保留多少"></a>4. CVSHealth 与 Rubrik：先知道数据怎么用，再决定保留多少</h3><p><strong>12 月 2、4 日分别补读 SREcon Americas 2026 材料。</strong> CVSHealth 的边缘观测方案将数百指标收敛到约 <strong>25 个必要指标</strong>，结合源端压缩、结构化日志、限流缓冲及 trace 上下文传播。资源改善来自这组工程选择，不能只归因于替换采集框架，也未证明裁剪前后诊断覆盖完全相同。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_velusamy.pdf">CVSHealth 讲义</a></p>
+<p>Rubrik 用 <strong>Dollar Per Query（每次查询对应的成本）</strong>、查询使用量和告警／面板引用来识别高成本、低使用率指标。讲义汇总报告约 <strong>40% 基数／成本削减</strong>；各子步骤的比例不相加，企业案例也不是通用效果保证。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_shaghil.pdf">Rubrik 讲义，第 24—39 页</a></p>
+<p><strong>迁移建议：</strong> 低频查询不等于低诊断价值。删除取证数据前，应用历史故障回放检查稀有问题是否仍能定位。以上按会议材料归档；部分演讲页面的日期与会议年份不一致，不采用有冲突的单页日期作为首发时间。</p>
+<h3 id="5-两类回放：控制面实验与遥测再分析各有用途"><a href="#5-两类回放：控制面实验与遥测再分析各有用途" class="headerlink" title="5. 两类回放：控制面实验与遥测再分析各有用途"></a>5. 两类回放：控制面实验与遥测再分析各有用途</h3><p><strong>12 月 3 日补读。</strong> 3 月的 SimKube 报告将生产集群事件录制后，送入真实 Kubernetes 控制面，用 KWOK 模拟节点／Pod 行为。它适合比较调度或控制策略；Pod 内部执行不在模拟范围内，控制面的时序波动也使重复运行可能产生不同结果。<a target="_blank" rel="noopener" href="https://simkube.dev/simkube/docs/intro/concepts/">SimKube 原理与限制</a> · <a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_morrison.pdf">会议讲义</a></p>
+<p>10 月 13 日 Cail Young 的报告展示用 OTel file exporter、file receiver 和 Kubernetes Job 做遥测录制／回放，并介绍扩容中的内存、轮转、负载和清理竞争问题。本次已取得完整 85 页讲义，补齐跟踪记录中的文件读取缺口。<a target="_blank" rel="noopener" href="https://www.usenix.org/conference/srecon26emea/presentation/young">报告与摘要</a> · <a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_young.pdf">官方讲义</a></p>
+<p>相关实现有两个独立入口，不混作同一套架构：</p>
+<ul>
+<li><strong>Octopus Server 2026.1</strong> 的自托管 trace 文件功能默认关闭，按 <strong>50 MB</strong> 分块，容量配置下限 <strong>250 MB</strong>；未完成文件在停止写入 10 分钟后恢复。文档更新于 3 月 17 日。<a target="_blank" rel="noopener" href="https://octopus.com/docs/support/opentelemetry-trace-files">产品文档</a></li>
+<li><strong>OTel VCR Receiver v0.163.0（10 月 14 日）</strong> 按原事件时间重放 traces、metrics、logs、profiles；该固定版本标为 <strong>development</strong>，未列入标准发行包。<a target="_blank" rel="noopener" href="https://pkg.go.dev/github.com/open-telemetry/opentelemetry-collector-contrib/receiver/vcrreceiver@v0.163.0">版本文档</a></li>
+</ul>
+<p><strong>整理结论：</strong> 遥测回放可比较诊断器或处理管线；控制面回放可比较控制策略。要证明代码修复有效，仍需执行受影响模块并检查正常功能，不能用同一份旧日志代替。</p>
+<h3 id="6-procfs：先核对进程身份，再拼接证据"><a href="#6-procfs：先核对进程身份，再拼接证据" class="headerlink" title="6. procfs：先核对进程身份，再拼接证据"></a>6. procfs：先核对进程身份，再拼接证据</h3><p><strong>12 月 4 日补读；演讲于 10 月 13 日。</strong> Aivars Kalvāns 展示 <code>ps</code>、<code>top</code> 等汇总输出如何受到名称截断、参数改写和命名空间影响。调查时交叉核对 <code>comm</code>、<code>cmdline</code>、<code>exe</code>、<code>fd</code> 与内存映射，比只凭一个进程名可靠；网络命名空间可见的 socket 也不能直接全归给某个进程。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_kalvans.pdf">官方讲义</a></p>
+<p><strong>采集建议：</strong> 为这些分次读取保留进程身份、采集时间和读取失败状态，不将权限不足当作资源不存在，也不把多次读取拼成原子快照。这是依据 Linux 演示提炼的证据契约，不是新增 Agent 准确率结果。</p>
+<h3 id="7-BPF：把挂载失败说清楚，并收紧不安全程序的准入"><a href="#7-BPF：把挂载失败说清楚，并收紧不安全程序的准入" class="headerlink" title="7. BPF：把挂载失败说清楚，并收紧不安全程序的准入"></a>7. BPF：把挂载失败说清楚，并收紧不安全程序的准入</h3><p><strong>两项均于 11 月 28 日跟踪，本周补入。</strong></p>
+<ul>
+<li><strong>11 月 26 日 20:53 UTC 合入 bpf-next（<code>38d788c</code>）。</strong> <code>BPF_LINK_CREATE</code> 为 tracing、tracing_multi、iterator 和 cgroup 增加详细失败日志；libbpf 的 <code>bpf_program__attach_iter()</code> 支持 <code>log_opts</code>。自动采集流程应分别记录验证通过、挂载成功和实际产出数据，不能用“加载成功”替代后两步。<a target="_blank" rel="noopener" href="https://kernel.googlesource.com/pub/scm/linux/kernel/git/bpf/bpf-next/+/38d788cc92e1844fdd5ac25f14eef4e043ed71ca">合入记录</a></li>
+<li><strong>11 月 27 日 06:11 UTC 合入 bpf-next（<code>7bba28b</code>）。</strong> 四个 Verifier 修复分别拒绝计入调用传参后超限的栈、缺少 <code>CAP_PERFMON</code> 的递归、调用方不接收的 struct_ops 引用，以及对会抛异常子程序的 fexit／fsession 挂载。这补充了上周“验证更快”之外的安全约束；遇到拒绝应解释原因，不自动提升权限重试。<a target="_blank" rel="noopener" href="https://kernel.googlesource.com/pub/scm/linux/kernel/git/bpf/bpf-next/+/7bba28b399b36f6d50f904a53cfe900e79f1e1e5">合入说明</a></li>
+</ul>
+<p>本期确认的是开发分支合入，不宣称已进入正式内核或目标设备。</p>
+<h3 id="8-CoreCapture：补上“完整上下文”的适用边界"><a href="#8-CoreCapture：补上“完整上下文”的适用边界" class="headerlink" title="8. CoreCapture：补上“完整上下文”的适用边界"></a>8. CoreCapture：补上“完整上下文”的适用边界</h3><p><strong>12 月 4 日复读，沿用 11 月 20 日已收录的论文。</strong> §3.4 的交互窗口保留有 <strong>10 秒上限</strong>，窗口内还依赖性能工程师整理的关键线程知识库筛选；§5 的实现位于系统分区，控制既有 trace 的 dump 路径。因此“保留完整事件上下文”应理解为这些窗口、线程集合和部署条件内的目标，不能理解为任意长故障、任意线程都完整保留，也不能直接当作普通应用可部署的方案。<a target="_blank" rel="noopener" href="https://nkcs.iops.ai/wp-content/uploads/2026/11/CoreCapture.pdf">作者全文，§3.4、§5</a></p>
+<p>原有数据压缩与部署开销数字保留在<a href="#week-2026-11-20">11 月 20 日摘要</a>，本周不重复计为新成果。</p>
+<p><strong>其他状态：</strong> Agentic SRE、Android／Chromium AI Coding、Skill 原跟踪未取得新条目；本周 SRE 相关材料来自会议专题，跨专题只展开一次。Android 12 月 4 日更新后有暂停记录；会议跟踪有此前暂停及后续新增记录，均保留。LPC 的 <a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2451/">Tencent Agentic Network Observability</a> 与 <a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2622/">BPF-Based Snapshots</a> 页面仍未排期、无演示附件。</p>
 <p><a id="week-2026-11-27"></a></p>
 <h2 id="2026-11-27：先确认采集可信，再让-Agent-推理"><a href="#2026-11-27：先确认采集可信，再让-Agent-推理" class="headerlink" title="2026-11-27：先确认采集可信，再让 Agent 推理"></a>2026-11-27：先确认采集可信，再让 Agent 推理</h2><p>本期汇总 <strong>11 月 21—27 日北京时间 12:00</strong> 已取得的记录，收录 <strong>6 项</strong>：Android 2 项、LPC 相关上游进展 4 项。Android 两项是本周补录的近期材料；内核条目分别标明提交、合入和测试日期。Agentic SRE、AI Coding、Skill 没有新条目。</p>
 <p><strong>优先读 eBPF 采样修复与 DAMON 压测。</strong> 前者把别的线程寄存器当成当前现场，后者在竞争时把“无法确认”计成“未匹配”。它们说明，自动诊断除了检查证据够不够，还要检查证据是否被采错、是否因采集失败而缺失。</p>
@@ -184,7 +222,7 @@
 </li>
 <li><p><strong>10-20 跟踪｜Meta Diviner。</strong> 将专家知识编码为有作用域、版本的 Skill、工具与知识图谱；调查使用故障当时的证据，知识修改经过历史回放和负责人批准。最重要的契约之一是把“空结果”与“查询失败”分开。<a target="_blank" rel="noopener" href="https://arxiv.org/abs/2610.21281">论文</a></p>
 </li>
-<li><p><strong>10-20 跟踪｜OpenAI SEVBot。</strong> 10-14 的 SREcon 演讲以 OpenAI 运维实践讨论信息供给、协作及从建议到自主行动的信任建立。本次 PDF 直链返回访问错误，具体 SEVBot 机制保留为待复核历史线索。<a target="_blank" rel="noopener" href="https://www.usenix.org/conference/srecon26emea/presentation/guenther">官方演讲页</a></p>
+<li><p><strong>10-20 跟踪｜OpenAI SEVBot。</strong> 10-14 的 SREcon 演讲以 OpenAI 运维实践讨论信息供给、协作及从建议到自主行动的信任建立。首期核验时 PDF 直链返回访问错误，具体 SEVBot 机制当时保留为待复核历史线索；12 月 1 日补读现已取得讲义，见<a href="#week-2026-12-04">12 月 4 日摘要</a>。<a target="_blank" rel="noopener" href="https://www.usenix.org/conference/srecon26emea/presentation/guenther">官方演讲页</a></p>
 </li>
 <li><p><strong>10-21 跟踪｜DevOps Guru 迁移。</strong> AWS 推荐以 CloudWatch 负责配置化检测，以 DevOps Agent 负责按需调查。旧有 Proactive Insights 没有直接等价替代，迁移时需要核对检测覆盖；官方结束支持日期为 <strong>2027-09-30</strong>。<a target="_blank" rel="noopener" href="https://docs.aws.amazon.com/devops-guru/latest/userguide/devops-guru-transition.html">迁移指南</a></p>
 </li>
@@ -257,10 +295,12 @@
 </li>
 <li><p><strong>11-20｜稀疏证据、Crash 标签与 CoreCapture。</strong> 补入证据图研究和 RootSink；核验时取得 CoreCapture 作者全文，将原跟踪中的“未读全文”状态更新为已核读方法、评测与部署章节，详见<a href="#week-2026-11-20">11 月 20 日摘要</a>。</p>
 </li>
+<li><p><strong>12-04｜Agent 轨迹归因与采样边界。</strong> 新增 SIRCA；CoreCapture 按已有条目补充 10 秒窗口、线程知识库和系统权限边界，见<a href="#week-2026-12-04">12 月 4 日摘要</a>。当日更新后出现暂停记录。</p>
+</li>
 </ul>
 <p><strong>累计判断：</strong> 稀疏取证的关键不是简单缩小日志体积，而是保住身份、关系、状态转换和失败语义。端侧筛选、候选召回与云端推理应分别评价，避免把上游证据丢失算成模型能力不足。</p>
 <p><a id="lpc"></a></p>
-<h2 id="三、LPC-2026：把低成本观测转化为可解释证据"><a href="#三、LPC-2026：把低成本观测转化为可解释证据" class="headerlink" title="三、LPC 2026：把低成本观测转化为可解释证据"></a>三、LPC 2026：把低成本观测转化为可解释证据</h2><p>完整议题地图、已有图件和 Slides 索引继续保留在 <a href="/2026/10/08/lpc-2026-sre-observability/">LPC 2026 SRE／可观测性专题</a>。这里记录时间线与后续增量。</p>
+<h2 id="三、LPC／SREcon：把低成本观测转化为可解释证据"><a href="#三、LPC／SREcon：把低成本观测转化为可解释证据" class="headerlink" title="三、LPC／SREcon：把低成本观测转化为可解释证据"></a>三、LPC／SREcon：把低成本观测转化为可解释证据</h2><p>完整议题地图、已有图件和 Slides 索引继续保留在 <a href="/2026/10/08/lpc-2026-sre-observability/">LPC 2026 SRE／可观测性专题</a>。这里记录时间线与后续增量。</p>
 <ul>
 <li><p><strong>10-08—09｜初版与首轮 Slides。</strong> 22 项议题按健康度、证据采集、跨层关联、在线状态、AI 诊断及恢复组织；补入 CoreWeave 已知 panic 前置去重、Meta 稀有故障统计、drgn 的 RT 停滞链和 CRIU&#x2F;RDMA 对象恢复。技术细节与固定来源见上述专题。</p>
 </li>
@@ -287,6 +327,10 @@
 <li><p><strong>11-21、25｜复查无独立新增。</strong> 保留既有报告材料。</p>
 </li>
 <li><p><strong>11-24、26、27｜采集正确性与开发分支实现。</strong> 收录 eBPF 采样污染修复、DAMON v2 压测、Verifier 新实现与 RV64 私有栈；将此前提案推进情况记入<a href="#week-2026-11-27">11 月 27 日摘要</a>，不将开发分支等同于正式发行版。</p>
+</li>
+<li><p><strong>11-28｜BPF 挂载日志与安全准入。</strong> 补入两组 bpf-next 合入，见<a href="#week-2026-12-04">12 月 4 日摘要</a>。</p>
+</li>
+<li><p><strong>12-01—04｜纳入 SREcon 材料。</strong> 补读 SEVBot、专家排障、CAST、TrainCheck、边缘观测、ITBench-AA、SimKube、遥测回放、指标成本与 procfs。SEVBot 与历史 SRE 条目合并，日期及证据阶段见<a href="#week-2026-12-04">12 月 4 日摘要</a>；此前暂停记录保留，后续按实际新材料更新。</p>
 </li>
 </ul>
 <p><strong>累计判断：</strong> 固定预算下优先记录决定因果判断的事件：对象身份、关键状态变化、等待关系、调度上下文与独立恢复检查。</p>
@@ -317,6 +361,8 @@
 </ol>
 <p>这组设计的首要价值是让“为什么改、改后是否更好、出了问题如何撤回”都能回答。</p>
 <h2 id="更新记录"><a href="#更新记录" class="headerlink" title="更新记录"></a>更新记录</h2><ul>
+<li><p><strong>2026-12-04：新增／补录 12 项，深化 2 项。</strong> 纳入 SREcon 及相关评测、回放和 BPF 实现；补齐 SEVBot 讲义，收紧 CoreCapture 上下文保留的表述。全部历史与暂停记录保留。</p>
+</li>
 <li><p><strong>2026-11-27：收录 6 项。</strong> Android 2 项、LPC 相关上游进展 4 项；重点记录采样污染与竞争缺失，更新 DAMON、BPF Verifier 的阶段及评测条件。SRE、AI Coding、Skill 无新条目，历史内容保留。</p>
 </li>
 <li><p><strong>2026-11-20：收录 8 项。</strong> 其中 SRE 阅读整理 1 项、Android 与诊断研究 4 项、LPC 后续及补读 3 项；取得 CoreCapture 全文并更新材料状态，区分作者实验、内部 Beta 部署、提案代码与补充阅读。保留所有历史，AI Coding 与 Skill 无新条目。</p>
