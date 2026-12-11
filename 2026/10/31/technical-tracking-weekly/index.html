@@ -21,7 +21,7 @@
   <article class="post">
     <span class="post-meta"><time datetime="2026-10-31T01:00:00.000Z" itemprop="datePublished">2026-10-31</time></span>
     <h1 class="post-title">技术跟踪周报：Agentic SRE、Android 可观测性与 AI 工程</h1>
-    <section class="post-content"><p><strong>更新于 2026-12-04 · 每周五北京时间 12:00 汇总</strong></p>
+    <section class="post-content"><p><strong>更新于 2026-12-11 · 每周五北京时间 12:00 汇总</strong></p>
 <p>五条跟踪线正在汇合到同一个问题：<strong>怎样让 Agent 获得足够的故障证据，采取受控行动，并用独立检查证明结果有效？</strong> 本页保留历史里程碑，在顶部增补每周变化。同一成果跨专题出现时只展开一次。</p>
 <p>首期回溯已取得并可核验的 2026 年 9—10 月跟踪记录；Skill 专题同时补入相关论文的早期版本脉络。下面的“跟踪日期”表示当时收录时间，不等于材料首发日期。仅有历史摘要、尚不能重新核对的细节不作为已确认成果。</p>
 <h2 id="五项跟踪概览"><a href="#五项跟踪概览" class="headerlink" title="五项跟踪概览"></a>五项跟踪概览</h2><style>
@@ -49,12 +49,12 @@
 <tr>
 <td><a href="#android">Android可观测进展</a></td>
 <td>12 月 4 日</td>
-<td>新增 SIRCA，深化 CoreCapture 边界；更新后有暂停记录</td>
+<td>本周无新条目；保留 SIRCA、CoreCapture 及暂停记录</td>
 </tr>
 <tr>
 <td><a href="#lpc">LPC／SREcon 技术跟踪</a></td>
-<td>12 月 4 日</td>
-<td>补入会议材料与 BPF 后续；SEVBot 跨专题去重，见<a href="#week-2026-12-04">本周摘要</a></td>
+<td>12 月 11 日</td>
+<td>补读与修订分十组整理：采集、评测、回放和安全操作，见<a href="#week-2026-12-11">本周摘要</a></td>
 </tr>
 <tr>
 <td><a href="#coding">Android&#x2F;Chromium AI Coding</a></td>
@@ -70,6 +70,57 @@
 </div>
 
 <p>暂停记录与后续材料分别保留；有后续更新不代表原定时任务当前仍启用。</p>
+<p><a id="week-2026-12-11"></a></p>
+<h2 id="2026-12-11：先验证证据和工具，再评价-Agent"><a href="#2026-12-11：先验证证据和工具，再评价-Agent" class="headerlink" title="2026-12-11：先验证证据和工具，再评价 Agent"></a>2026-12-11：先验证证据和工具，再评价 Agent</h2><p>本期汇总 <strong>12 月 5—11 日北京时间 12:00</strong> 已取得的记录，按十组主题补读会议材料、论文与实现讨论。增量来自 LPC／SREcon 跟踪线，其余四条原跟踪没有新技术条目。以下多为 <strong>2026 年 3 月、10 月的材料</strong>，以及更早的工程文章；本周是收录／复读时间，不是这些成果的首发时间。</p>
+<p><strong>最重要的两处口径澄清：</strong> Android 锁竞争报告的 <strong>14% 与 4.7% 来自不同内核和应用集合</strong>，不能画成优化前后；FSC 的 <strong>8.08 ms 是进入冻结的时间，实际暂停约 1.2 秒</strong>。另外，Agent 之间传递完整执行证据，比只传一句自然语言总结更值得优先验证。</p>
+<h3 id="1-Android-锁竞争：先对齐实验条件，再比较掉帧"><a href="#1-Android-锁竞争：先对齐实验条件，再比较掉帧" class="headerlink" title="1. Android 锁竞争：先对齐实验条件，再比较掉帧"></a>1. Android 锁竞争：先对齐实验条件，再比较掉帧</h3><p><strong>12 月 8 日补读；LPC 演讲于 10 月 5 日。</strong> 小米报告把锁等待事件与 Perfetto FrameTimeline、关键线程及唤醒关系关联起来。两个官方版本的测量口径不同：</p>
+<table>
+<thead>
+<tr>
+<th>材料</th>
+<th>设备与刷新率</th>
+<th>内核／应用集合</th>
+<th>归因于锁竞争的掉帧比例</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>议程摘要</td>
+<td>Pixel 6，90 Hz</td>
+<td>6.18.0-mainline，40 个应用</td>
+<td>约 14%</td>
+</tr>
+<tr>
+<td>最终讲义</td>
+<td>Pixel 6，90 Hz</td>
+<td>7.1.0-mainline，17 个应用</td>
+<td>约 4.7%</td>
+</tr>
+</tbody></table>
+<p>这不是同一实验的优化前后。讲义另报告 17 个应用中 <code>mmap_lock</code> 总等待时间从 <strong>12,315 ms 降至 4,284 ms</strong>，但这也不等于整机掉帧降低 65%。线程重要性评分是作者的归因启发式，不是统计置信度。<a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2565/">议程摘要</a> · <a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2565/attachments/1990/4576/LPC2026_Kernel_Lock_Contention.pdf">最终讲义，第 2、8 页</a></p>
+<h3 id="2-FSC-与-drgn：快照体积、暂停时间和遍历耗时不能混用"><a href="#2-FSC-与-drgn：快照体积、暂停时间和遍历耗时不能混用" class="headerlink" title="2. FSC 与 drgn：快照体积、暂停时间和遍历耗时不能混用"></a>2. FSC 与 drgn：快照体积、暂停时间和遍历耗时不能混用</h3><p><strong>12 月 7 日深化 Forensic Checkpointing。</strong> 相关的 2026 年 FSC 论文用增量快照恢复容器内存中的短暂活动。表 1 中，NGINX 全量／增量存储分别为 <strong>217 MB／15 MB</strong>，实际冻结时间却是 <strong>1,271.6 ms／1,194.9 ms</strong>，只减少约 6%；<strong>8.08 ms</strong> 是增量方案的冻结入口阶段。按每 3 秒一次采样，论文估算 NGINX 快照链约 <strong>18 GB／小时</strong>。因此，存储变小不能直接证明适合常驻低延迟业务。<a target="_blank" rel="noopener" href="https://radostin.io/files/stoyanov-dfrws-usa-2026.pdf">作者论文，第 8 页</a></p>
+<p><strong>12 月 11 日补读 7 月 31 日提出的 drgn bpfwalk RFC。</strong> 截至本次核验，PR 仍开放、未合入。作者在 Linux 5.15、约 1,000 个任务上测得纯枚举循环约 <strong>3.2 ms → 0.8 ms</strong>，不含 DWARF 加载和预热；评审指出，后续字段读取会吞掉不少收益，批量取地址后再访问还要处理对象生命周期。这是有限原型的遍历测量，不是完整内核快照或 Ithildin 的性能结果。<a target="_blank" rel="noopener" href="https://github.com/osandov/drgn/pull/637">RFC 与评审</a></p>
+<h3 id="3-观测系统也会制造故障：Sixt、OSADL-与-Reddit-的三个提醒"><a href="#3-观测系统也会制造故障：Sixt、OSADL-与-Reddit-的三个提醒" class="headerlink" title="3. 观测系统也会制造故障：Sixt、OSADL 与 Reddit 的三个提醒"></a>3. 观测系统也会制造故障：Sixt、OSADL 与 Reddit 的三个提醒</h3><ul>
+<li><strong>Sixt｜12 月 6 日补读，10 月 SREcon EMEA。</strong> 在 PHP／COBOL 边界和数据库驱动层补 trace 上下文，而非全量插桩。但自定义 PHP 错误 hook 与既有 APM 的回调链在生产错误模式下发生重入，最终栈溢出；讲者记录单机 <strong>39 分钟内 200 次 SIGSEGV</strong>，回滚后两分钟开始恢复。这是生产事故案例，提示验证采集器时也要覆盖错误风暴和其他探针共存。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_afflerbach.pdf">官方讲义</a></li>
+<li><strong>OSADL｜12 月 7 日补读，10 月 LPC。</strong> 实时 Linux 示例中平均延迟约 <strong>8 μs</strong>，最大值却达 <strong>4,987 μs</strong>。长周期观测应保留尾部异常及对应任务、优先级和时间，而不是只留平均数；<code>cyclictest</code> 是主动测试负载，不直接当作低成本生产探针。<a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2347/attachments/2038/4579/Long-term-latency-monitoring-of-real-time-Linux-systems_Jan_Altenberg.pdf">官方讲义，第 45 页</a></li>
+<li><strong>Reddit／Prometheus｜12 月 7 日补读，3 月 SREcon Americas。</strong> 高频部署使停止采样的序列仍滞留 Head，占用内存；提前压缩 stale series 用额外 CPU 工作换取内存回收。是否启用应看序列失活比例、内存压力及压缩峰值，不能把旧讲义中的实验特性说明当作当前版本保证。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_vernekar.pdf">官方讲义</a></li>
+</ul>
+<h3 id="4-APerf：把“摘要”和“回到原始数据”都做成工具"><a href="#4-APerf：把“摘要”和“回到原始数据”都做成工具" class="headerlink" title="4. APerf：把“摘要”和“回到原始数据”都做成工具"></a>4. APerf：把“摘要”和“回到原始数据”都做成工具</h3><p><strong>12 月 9 日补读，10 月 SREcon EMEA；实现文档核对至 12 月 10 日提交。</strong> APerf 已提供 MCP 接口，区分读取既有报告的工具与实际采集、生成报告的工具。指标查询默认返回摘要，也可取统计量、50 桶降采样、紧凑编码或完整时间序列；火焰图支持差分查询。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_petitpierre.pdf">会议讲义</a> · <a target="_blank" rel="noopener" href="https://github.com/aws/aperf/blob/3e19e51037bb2af5be316be5908b4b5babdd7761/docs/MCP-SERVER.md">固定版本 MCP 文档</a></p>
+<p><strong>可借鉴的接口设计：</strong> 先让 Agent 找到异常指标与时间范围，再按需下钻。摘要省 token，但不能替代原始证据；规则发现、统计变化和根因判断也应保留不同标签。文档中的紧凑格式节省比例，不等于整次诊断的 token 或准确率收益。</p>
+<h3 id="5-Databricks-与-Meta：两种回放回答不同问题"><a href="#5-Databricks-与-Meta：两种回放回答不同问题" class="headerlink" title="5. Databricks 与 Meta：两种回放回答不同问题"></a>5. Databricks 与 Meta：两种回放回答不同问题</h3><p><strong>Databricks｜12 月 5 日补读；工程文章发表于 2025 年 12 月 3 日，后在 SREcon 2026 分享。</strong> 平台先统一跨云数据与团队／资源／RPC 权限，再把诊断工具交给 Agent；用生产状态快照重放调查，由另一个 LLM 评分。作者报告公司内部广泛使用、排障耗时“最多减少 90%”，这不是平均 MTTR，也没有给出统一准确率或评审模型误差。<a target="_blank" rel="noopener" href="https://www.databricks.com/blog/how-we-debug-1000s-databases-ai-databricks">工程原文</a></p>
+<p><strong>Meta｜12 月 11 日补读，10 月 SREcon EMEA。</strong> 生产流量回放可以让两个版本处理相同输入，比较行为差异；业务是否正确仍需要独立验收。访问真实下游时，少量请求也可能扩散到很多 worker，因此报告强调限定 worker 子集、选择性隔离依赖与健康监控停机机制。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_nadgowda.pdf">官方讲义</a></p>
+<p>前者主要比较诊断器，后者执行服务代码；都需要明确回放输入、环境差异和判定标准。</p>
+<h3 id="6-RCA-Agent-失败研究：共享执行证据，比反复提醒更有效"><a href="#6-RCA-Agent-失败研究：共享执行证据，比反复提醒更有效" class="headerlink" title="6. RCA Agent 失败研究：共享执行证据，比反复提醒更有效"></a>6. RCA Agent 失败研究：共享执行证据，比反复提醒更有效</h3><p><strong>12 月 10 日补读；列入 3 月 22 日 AIOps Workshop。</strong> Kim 等对 <strong>335 个 OpenRCA 案例、5 个模型，共 1,675 次运行</strong>进行过程分析，归纳 12 类失败；该配置下完全正确率为 <strong>3.9%—12.5%</strong>。在指定 Bank 子集上，补充假设模板或失败提醒未显著改善根因识别。<a target="_blank" rel="noopener" href="https://cloudintelligenceworkshop.org/papers/aiops26-Kim.pdf">论文</a> · <a target="_blank" rel="noopener" href="https://cloudintelligenceworkshop.org/2026/program.html">会议日程</a></p>
+<p>另一组 Bank 实验改为让 Controller／Executor 共享生成代码、完整输出、异常和诊断上下文，而不只传自然语言摘要。作者报告每步 token 增加 <strong>24.8%</strong>，但步骤变少，总 token 减少 <strong>1.6%</strong>、耗时减少 <strong>22.3%</strong>，完全正确的案例数也增加。结论应限于这一代理框架和实验子集：值得先修复信息交接，再评价增加提示词是否有效。</p>
+<h3 id="7-评测防污染：保留不读遥测的基线，也隔离答案"><a href="#7-评测防污染：保留不读遥测的基线，也隔离答案" class="headerlink" title="7. 评测防污染：保留不读遥测的基线，也隔离答案"></a>7. 评测防污染：保留不读遥测的基线，也隔离答案</h3><p><strong>12 月 6 日复读 Gregg 的 10 月 SREcon 讲义。</strong> 相比已收录的 LPC 版本，本次补齐独立会话、清空本轮产物目录、隔离历史报告与实验源码等评分条件。讲义明确将 <strong>86.2%</strong> 标为无效成绩，原因是 Agent 找到了取巧路径；它不能作为 Skill 提升的成功数据。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_plenary-gregg.pdf">官方讲义，第 41—42 页</a></p>
+<p><strong>12 月 10 日补读 7 月 29 日的 OpenRCA 社区审计。</strong> Issue 作者报告，只根据各系统常见标签和问题时间窗口、完全不读遥测的基线，也能取得 <strong>7.46% 严格准确率</strong>。这是社区计算结果，本期未独立复现；其作用是提醒评测加入简单先验基线，不能把所有命中都归因于证据理解，也不能据此断言 Agent 与基线等效。<a target="_blank" rel="noopener" href="https://github.com/microsoft/OpenRCA/issues/23">原始讨论与计算方法</a></p>
+<h3 id="8-内核缺陷：报告、复现和修复是三个状态"><a href="#8-内核缺陷：报告、复现和修复是三个状态" class="headerlink" title="8. 内核缺陷：报告、复现和修复是三个状态"></a>8. 内核缺陷：报告、复现和修复是三个状态</h3><p><strong>12 月 8 日补读 10 月 LPC 的持续缺陷监测报告。</strong> 讲义展示 <strong>11,913 份报告中复现 1,319 份，约 11.1%</strong>。未复现可能受环境、配置、触发条件和检测能力影响，不等于其余都是误报；复现成功也还没有证明补丁正确或已经合入。<a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2550/attachments/2059/4996/Slide%20for%20What%20Bugs%20Matter%20Continuous%20Linux%20Kernel%20Bug%20Monitoring.pdf">官方讲义，第 12 页</a></p>
+<p>对自动修复流程，报告身份、复现条件、补丁版本与回归结果应分别留存，避免用一个“已处理”状态覆盖整条链。</p>
+<h3 id="9-JSON-兼容性与破坏性操作：把检查放在执行之前"><a href="#9-JSON-兼容性与破坏性操作：把检查放在执行之前" class="headerlink" title="9. JSON 兼容性与破坏性操作：把检查放在执行之前"></a>9. JSON 兼容性与破坏性操作：把检查放在执行之前</h3><p><strong>12 月 5 日补读 Ostrow 的 3 月 SREcon 报告。</strong> 写端只产生当前契约允许的数据，读端接受滚动升级期间仍可能存在的几个写端版本。兼容性需要分别验证“新写端→旧读端”和“旧写端→新读端”，包括回滚后还留在缓存的数据；结构包含关系或反例检查不替代业务语义测试。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_ostrow.pdf">官方讲义</a></p>
+<p><strong>12 月 9 日补读 Bloomberg 的 10 月 SREcon 报告。</strong> 操作系统升级流程明确区分前置检查、可回退阶段、不可逆点、继续执行与恢复后的健康检查。这是传统生产自动化实践，可作为 Agent 调用高风险工具的契约参考，不是 LLM 自动修复效果证明。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_kolakkar.pdf">官方讲义</a></p>
+<h3 id="10-混沌实验与不可信日志：先证明闭环确实能停、能验"><a href="#10-混沌实验与不可信日志：先证明闭环确实能停、能验" class="headerlink" title="10. 混沌实验与不可信日志：先证明闭环确实能停、能验"></a>10. 混沌实验与不可信日志：先证明闭环确实能停、能验</h3><p><strong>12 月 11 日补读 Bradesco 的 3 月 SREcon 案例。</strong> 演练暴露了“已有 Pod 正常、新建 Pod 因 DNS 失败”和“应用能打开、关键业务却失败”等盲区。讲义报告 30 个混沌场景、10 个盲区，以及 MTTD／MTTR 改善；后者缺少完整对照条件，本期采用故障模式与业务验收方法，不外推收益比例。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_marques.pdf">官方讲义</a></p>
+<p><strong>12 月 10 日补读 Budichenko 的 3 月 SREcon 风险报告。</strong> 日志可能携带攻击者文本，诊断 Agent 不能把其中的指令当作操作授权。该报告是风险与架构讨论，不是攻击成功率实验。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_budichenko.pdf">官方讲义</a></p>
+<p><strong>本期整理结论：</strong> 将“故障确实发生”“关键证据被采到”“Agent 判断正确”“动作受控且业务恢复”分开验收。失败时保留失败发生在哪一层，比只输出一个成功率更有用。</p>
+<p><strong>其他状态：</strong> Agentic SRE、Android 可观测性、Android／Chromium AI Coding 和 Skill 原跟踪本周没有新增技术条目；Android 与 AI Coding 的暂停记录继续保留。本节涉及这些领域的材料统一归入会议跟踪，未重复计数。原有每周摘要和历史时间线均保留。</p>
 <p><a id="week-2026-12-04"></a></p>
 <h2 id="2026-12-04：把诊断知识、原始证据与验证闭环接起来"><a href="#2026-12-04：把诊断知识、原始证据与验证闭环接起来" class="headerlink" title="2026-12-04：把诊断知识、原始证据与验证闭环接起来"></a>2026-12-04：把诊断知识、原始证据与验证闭环接起来</h2><p>本期汇总 <strong>11 月 28 日—12 月 4 日北京时间 12:00</strong> 已取得的记录：新增／补录 <strong>12 项</strong>，另深化 <strong>SEVBot、CoreCapture 两项历史条目</strong>。会议专题开始纳入 SREcon，仍归入原来的第三条跟踪线。多数会议材料来自今年 3 月或 10 月，本周是补读日期，不是首发日期。</p>
 <p><strong>优先读 SEVBot 和两类回放。</strong> 前者解释为什么要把诊断经验做成团队可复用的能力，而不是继续扩大一个万能 Agent；后者提醒我们，重放遥测、重放控制面和执行真实修复，验证的是不同问题。</p>
@@ -332,6 +383,8 @@
 </li>
 <li><p><strong>12-01—04｜纳入 SREcon 材料。</strong> 补读 SEVBot、专家排障、CAST、TrainCheck、边缘观测、ITBench-AA、SimKube、遥测回放、指标成本与 procfs。SEVBot 与历史 SRE 条目合并，日期及证据阶段见<a href="#week-2026-12-04">12 月 4 日摘要</a>；此前暂停记录保留，后续按实际新材料更新。</p>
 </li>
+<li><p><strong>12-05—11｜证据、工具与评测的边界。</strong> 补读 Databricks、APerf、流量回放、Agent 失败分类及安全操作；深化 FSC、drgn 与 Gregg 材料，澄清 Android 两组掉帧口径。详见<a href="#week-2026-12-11">12 月 11 日摘要</a>。</p>
+</li>
 </ul>
 <p><strong>累计判断：</strong> 固定预算下优先记录决定因果判断的事件：对象身份、关键状态变化、等待关系、调度上下文与独立恢复检查。</p>
 <p><a id="coding"></a></p>
@@ -361,6 +414,8 @@
 </ol>
 <p>这组设计的首要价值是让“为什么改、改后是否更好、出了问题如何撤回”都能回答。</p>
 <h2 id="更新记录"><a href="#更新记录" class="headerlink" title="更新记录"></a>更新记录</h2><ul>
+<li><p><strong>2026-12-11：十组补读与修订。</strong> 纳入锁竞争、快照、观测故障与成本、工具接口、回放、Agent 评测和受控操作；区分跟踪日期与原始材料日期。其余四条原跟踪无新技术条目，历史和暂停记录保留。</p>
+</li>
 <li><p><strong>2026-12-04：新增／补录 12 项，深化 2 项。</strong> 纳入 SREcon 及相关评测、回放和 BPF 实现；补齐 SEVBot 讲义，收紧 CoreCapture 上下文保留的表述。全部历史与暂停记录保留。</p>
 </li>
 <li><p><strong>2026-11-27：收录 6 项。</strong> Android 2 项、LPC 相关上游进展 4 项；重点记录采样污染与竞争缺失，更新 DAMON、BPF Verifier 的阶段及评测条件。SRE、AI Coding、Skill 无新条目，历史内容保留。</p>
