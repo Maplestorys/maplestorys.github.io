@@ -21,7 +21,7 @@
   <article class="post">
     <span class="post-meta"><time datetime="2026-10-31T01:00:00.000Z" itemprop="datePublished">2026-10-31</time></span>
     <h1 class="post-title">技术跟踪周报：Agentic SRE、Android 可观测性与 AI 工程</h1>
-    <section class="post-content"><p><strong>更新于 2026-12-11 · 每周五北京时间 12:00 汇总</strong></p>
+    <section class="post-content"><p><strong>更新于 2026-12-18 · 每周五北京时间 12:00 汇总</strong></p>
 <p>五条跟踪线正在汇合到同一个问题：<strong>怎样让 Agent 获得足够的故障证据，采取受控行动，并用独立检查证明结果有效？</strong> 本页保留历史里程碑，在顶部增补每周变化。同一成果跨专题出现时只展开一次。</p>
 <p>首期回溯已取得并可核验的 2026 年 9—10 月跟踪记录；Skill 专题同时补入相关论文的早期版本脉络。下面的“跟踪日期”表示当时收录时间，不等于材料首发日期。仅有历史摘要、尚不能重新核对的细节不作为已确认成果。</p>
 <h2 id="五项跟踪概览"><a href="#五项跟踪概览" class="headerlink" title="五项跟踪概览"></a>五项跟踪概览</h2><style>
@@ -53,8 +53,8 @@
 </tr>
 <tr>
 <td><a href="#lpc">LPC／SREcon 技术跟踪</a></td>
-<td>12 月 11 日</td>
-<td>补读与修订分十组整理：采集、评测、回放和安全操作，见<a href="#week-2026-12-11">本周摘要</a></td>
+<td>12 月 18 日</td>
+<td>九组补读与修订：正确性、功耗、检查点及恢复负载，见<a href="#week-2026-12-18">本周摘要</a></td>
 </tr>
 <tr>
 <td><a href="#coding">Android&#x2F;Chromium AI Coding</a></td>
@@ -70,6 +70,36 @@
 </div>
 
 <p>暂停记录与后续材料分别保留；有后续更新不代表原定时任务当前仍启用。</p>
+<p><a id="week-2026-12-18"></a></p>
+<h2 id="2026-12-18：修复有效，要同时看正确性、功耗和恢复负载"><a href="#2026-12-18：修复有效，要同时看正确性、功耗和恢复负载" class="headerlink" title="2026-12-18：修复有效，要同时看正确性、功耗和恢复负载"></a>2026-12-18：修复有效，要同时看正确性、功耗和恢复负载</h2><p>本期汇总 <strong>12 月 12—18 日北京时间 12:00</strong> 已取得的记录，按九组补读与修订整理。增量均来自 LPC／SREcon 跟踪线，其余四条原跟踪没有新技术条目。多数是对 <strong>3 月、10 月会议材料及更早实现</strong>的深化阅读；12 月 7 日 Cloudflare 补丁讨论则是近期进展。下文分别标明收录时间和来源时间。</p>
+<p><strong>本周最值得记住的变化：</strong> 跑得快可能是漏做了持久化；快照小不代表停顿短；故障触发因素消失后，恢复流量也可能继续制造故障。验收因此要覆盖业务正确性与整个恢复链，而不只看一个指标转绿。</p>
+<h3 id="1-SUSE-与-PostgreSQL：把“缓解了”与“解释清楚了”分开"><a href="#1-SUSE-与-PostgreSQL：把“缓解了”与“解释清楚了”分开" class="headerlink" title="1. SUSE 与 PostgreSQL：把“缓解了”与“解释清楚了”分开"></a>1. SUSE 与 PostgreSQL：把“缓解了”与“解释清楚了”分开</h3><p><strong>SUSE｜12 月 12 日补读，LPC 10 月 5 日。</strong> 简单 FIO 结果无法解释客户数据库恢复变慢；保留真实任务与写入模式的系统调用回放，才把问题缩到 XFS 的 ILOCK 竞争。读锁抢占使 <code>fsync</code> 路径的读者阻塞需要独占锁的 I&#x2F;O 提交和完成路径。最终通过单独跟踪待提交事务序号，让 <code>fsync</code> 不再持有该锁；相关提交进入仓库的日期是 <strong>2025 年 9 月 23 日</strong>，不是本周的新修复。<a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2345/attachments/2005/4535/slides-Plumbers2026-Untangling_convoluted_performance_regression.pdf">会议讲义，第 26—30 页</a> · <a target="_blank" rel="noopener" href="https://kernel.googlesource.com/pub/scm/linux/kernel/git/ebiggers/linux/+/c91d38b57f2c4784d885c874b2a1234a01361afd">XFS 修复提交</a></p>
+<p>讲义还有一个关键反例：当时测试的 <strong>6.16 内核之所以快，是缺陷导致 <code>xfs_file_fsync()</code> 没有被调用</strong>，破坏了同步写入的数据完整性保证。性能恢复必须连同持久化语义一起验收。</p>
+<p><strong>PostgreSQL｜12 月 17 日补读，3 月 SREcon Americas。</strong> Byrum 的 MultiXact 案例中，终止长事务、限制并发和扩大缓存都曾缓解问题，但后来的反例迫使团队修订解释：部分生产运行缓存命中率低于 50% 却没有锁堆积，压力测试中高于 98% 仍然堆积。这是不同运行条件下的反例，不是优化前后。提前冻结旧 MultiXact 维持了服务，但增加了 autovacuum 工作，确切机制仍有未解问题。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_byrum.pdf">官方讲义，第 33—38 页</a></p>
+<p><strong>整理结论：</strong> 记录每次缓解的持续时间、资源代价和后来出现的反例；不把一次恢复写成根因已确认，也不照搬案例中的数据库阈值。</p>
+<h3 id="2-Wattson：让功耗进入内核回归验收"><a href="#2-Wattson：让功耗进入内核回归验收" class="headerlink" title="2. Wattson：让功耗进入内核回归验收"></a>2. Wattson：让功耗进入内核回归验收</h3><p><strong>12 月 12 日补读，LPC 10 月 5 日。</strong> Wattson 把 Perfetto 中的调度、CPU 频率与空闲状态转换成模型化功耗估算，并关联到线程。讲义用 10 秒 BouncyBall 动画发现 <strong>6.18-rc7 平均 CPU 功耗增加约 30%</strong>：<code>schedutil</code> 调用频率从 <strong>3.7 Hz 升到 133.5 Hz</strong>，高频驻留也增加。这是特定负载的回归案例，不是所有设备的平均结果。<a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2564/attachments/2036/4577/LPC2026%20--%20Wattson.pdf">官方讲义，第 6 页</a></p>
+<p>相关 PELT 修复提交日期为 <strong>2026 年 1 月 21 日</strong>，调整了空闲 PELT 时钟同步与前一个调度类更新的次序。AOSP 文档列出的支持范围仍是具体 SoC；设备迁移需要相应模型与校准，不能把估算当作外部电表实测。<a target="_blank" rel="noopener" href="https://android.googlesource.com/kernel/common/+/98c88dc8a1ace642d9021b103b28cba7b51e3abc">修复提交</a> · <a target="_blank" rel="noopener" href="https://source.android.com/docs/core/power/wattson/wattson">AOSP Wattson 文档</a></p>
+<h3 id="3-Cloudflare-与-Android-BPF：采集成本和可信加载是两道检查"><a href="#3-Cloudflare-与-Android-BPF：采集成本和可信加载是两道检查" class="headerlink" title="3. Cloudflare 与 Android BPF：采集成本和可信加载是两道检查"></a>3. Cloudflare 与 Android BPF：采集成本和可信加载是两道检查</h3><p><strong>Cloudflare｜12 月 13 日收录，补丁 v2 发表于 12 月 7 日。</strong> <code>skb</code> 私有元数据生命周期方案比较条件 tracepoint 与 <code>skb</code> extension。作者在固定 2.7 GHz、6 个测量 vCPU、约 146 kpps 的小 UDP 包实验中报告，前者增加约 <strong>1,033 ns／包</strong>，后者约 <strong>450 ns／包</strong>。v2 只处理释放路径，克隆／复制的覆盖仍在讨论，不能宣称完整生命周期方案已合入。<a target="_blank" rel="noopener" href="https://lists.openwall.net/netdev/2026/12/07/470">补丁与实验条件</a></p>
+<p><strong>Android BPF FD Loader｜同日补读，8 月 13 日已有公开提案，10 月 LPC 继续讨论。</strong> 方案从完整性保护的只读文件加载 light skeleton，利用文件描述符及 LSM 检查限定代码来源，而不是开放任意用户态 BPF 加载。讲义还列出 STRUCT_OPS、跨 GKI 的 BTF／kfunc 兼容和 TOCTOU 等待解决问题。可信来源、Verifier 验证与运行成本各管一件事，不能互相替代；这里记录的是提案与路线，不据此声称已普遍量产。<a target="_blank" rel="noopener" href="https://lists.openwall.net/linux-kernel/2026/08/13/31">公开提案</a> · <a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2557/attachments/1997/4565/%5BLPC2026%5D%20BPF%20FD%20Loader_%20Integrity-Verified%20BPF%20on%20Android.pdf">LPC 讲义</a></p>
+<h3 id="4-GPU-检查点：体积、保存时间和恢复到首-token-分开衡量"><a href="#4-GPU-检查点：体积、保存时间和恢复到首-token-分开衡量" class="headerlink" title="4. GPU 检查点：体积、保存时间和恢复到首 token 分开衡量"></a>4. GPU 检查点：体积、保存时间和恢复到首 token 分开衡量</h3><p><strong>12 月 15 日深化，LPC 10 月 7 日。</strong> GPU 内存复制到主机后，主机脏页不一定代表 GPU 内容真正改变。增量方案再用内容校验识别未变页，并结合压缩减少写出。Qwen3-4B 校准实验在 RTX 5090 24 GB 上，从增量基线到优化方案，快照 <strong>10.57 GiB → 0.53 GiB</strong>，保存时间却仅 <strong>4.71 s → 4.57 s</strong>：体积约减少 95%，时间约减少 3%。这是初步实验，不是透明、低停顿的通用 GPU 恢复能力。<a target="_blank" rel="noopener" href="https://lpc.events/event/20/contributions/2603/attachments/2260/4950/LPC-2026-Enabling-Incremental-Checkpointing-for-GPU-Workloads.pdf">官方讲义，第 10、13 页</a></p>
+<p><strong>PROCS｜同日补读，SC26 CANOPIE-HPC 11 月 16 日。</strong> 官方摘要描述按 VMA 页面组织压缩块、复用工作线程并限制恢复缓冲区。其五个 SGLang 模型、256 KiB 块的<strong>串行恢复</strong>实验，相对未压缩 CRIUgpu，体积减少 <strong>12.5%—45.5%</strong>，恢复到首 token 时间减少 <strong>7.2%—44.7%</strong>。本次核验到公开摘要，未取得全文；不把它与上述保存时间合并成一个加速比例。<a target="_blank" rel="noopener" href="https://sc26.conference-program.com/presentation/?id=ws_canopie113&sess=sess128">官方摘要</a></p>
+<h3 id="5-Nolan-排障研究：允许线索改变问题，而非硬套初始假设"><a href="#5-Nolan-排障研究：允许线索改变问题，而非硬套初始假设" class="headerlink" title="5. Nolan 排障研究：允许线索改变问题，而非硬套初始假设"></a>5. Nolan 排障研究：允许线索改变问题，而非硬套初始假设</h3><p><strong>12 月 16 日深化；论文于 9 月 15 日公开，10 月会议曾介绍。</strong> 对 18 位专家、14 个刻意选择的困难案例的访谈，将卡住的排障分为固着、游走、停滞和缺少系统内部信息等状态。一个应用冻结案例，团队长期怀疑数据库性能，直到转向应用线程转储，才发现连接池饱和。<a target="_blank" rel="noopener" href="https://lup.lub.lu.se/student-papers/record/9250837/file/9250973.pdf">论文及表 3</a> · <a target="_blank" rel="noopener" href="https://lup.lub.lu.se/student-papers/record/9250837">论文记录</a></p>
+<p><strong>对 12 月 4 日建议的细化：</strong> 保留当前假设、反证和下一步检查，仍然有用；但不应要求一开始列出完整候选根因再逐项排除。专家也会先追踪线索、修订系统模型，再形成可检验解释。该研究支持这种工作方式的设计启发，尚不是某个 LLM 排障流程的对照效果证明。</p>
+<h3 id="6-Meta-恢复案例：补数据本身也可能维持故障"><a href="#6-Meta-恢复案例：补数据本身也可能维持故障" class="headerlink" title="6. Meta 恢复案例：补数据本身也可能维持故障"></a>6. Meta 恢复案例：补数据本身也可能维持故障</h3><p><strong>12 月 18 日补读，3 月 SREcon Americas；作者解释文章发表于 5 月 2 日。</strong> 生产案例归纳了恢复路径的冷／热数据差异、处理粒度差异和容量预期失配：一个迟到数据项可能迫使整批数据重新读取、重新计算，新增负载又制造更多迟到数据。触发故障与持续维持故障的反馈回路，应分开处理。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_porter.pdf">会议讲义</a></p>
+<p>作者另用简化模拟展示这一机制：即使增强消息总线，消费端也可能因恢复放大而持续积压；这部分是<strong>模拟结果</strong>，不是 Meta 生产容量实验。恢复方案应按端到端资源设预算、分批推进，并监测积压是否真正收敛，而不是只验证上游已重新启动。<a target="_blank" rel="noopener" href="https://charap.co/metastability-in-recovery-cascading-recovery-with-a-loop/">作者机制解释与模拟</a></p>
+<h3 id="7-业务健康：正常返回和设备在线都不够"><a href="#7-业务健康：正常返回和设备在线都不够" class="headerlink" title="7. 业务健康：正常返回和设备在线都不够"></a>7. 业务健康：正常返回和设备在线都不够</h3><ul>
+<li><strong>TikTok｜12 月 14 日补读，3 月 SREcon。</strong> LLM 请求可以没有明显报错，回答质量却下降；应把 token／上下文规模、截断原因、检索结果与 GPU／队列状态关联起来，而不只看 QPS 和 HTTP 成功率。讲义中的相关性用于定位，不能单独证明某项资源压力就是质量下降的原因。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_munaf.pdf">官方讲义</a></li>
+<li><strong>Agility Robotics｜12 月 15 日补读，3 月 SREcon。</strong> 机器人移动和网络分区会造成观测盲区。报告强调本地缓冲、幂等处理与显式 <strong>unknown</strong> 状态；“暂时收不到”不应被显示为健康，也不等同设备已坏。公开材料提供工程经验，未给出统一 MTTR 改善数值。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/sre26amer_slides_corpuz.pdf">官方讲义</a></li>
+</ul>
+<h3 id="8-分层遥测：长期留核心信号，需要时再取深证据"><a href="#8-分层遥测：长期留核心信号，需要时再取深证据" class="headerlink" title="8. 分层遥测：长期留核心信号，需要时再取深证据"></a>8. 分层遥测：长期留核心信号，需要时再取深证据</h3><p><strong>12 月 12—14 日补读。</strong> 三份材料回答的是不同层次的问题：</p>
+<ul>
+<li><strong>BlackRock，10 月 14 日 SREcon。</strong> 议程摘要将关键长期信号、短期运行态势和本地深诊断数据分开。本次只核验到摘要，不据此给出落地收益数字。<a target="_blank" rel="noopener" href="https://www.usenix.org/conference/srecon26emea/presentation/donald">官方摘要</a></li>
+<li><strong>Proscia，10 月 SREcon。</strong> 讲义介绍 OpenTelemetry、ClickHouse、近期 EBS／历史 S3 数据及 MCP 查询接口，把遥测同时用于诊断和产品分析。性能与成本数字属于厂商自身报告；其中 Iceberg 单份存储方案明确标为规划，不能算已部署能力。<a target="_blank" rel="noopener" href="https://www.usenix.org/system/files/srecon26emea_slides_toulgaridis.pdf">官方讲义</a></li>
+<li><strong>Mercari，工程文章发表于 2025 年 12 月 18 日，后在 2026 年 SREcon 分享。</strong> 用目标 Pod 范围的临时授权和临时容器抓包，避免授予整台节点访问权限。它仍需要相应权限与敏感流量保护；这是按需深诊断，不是默认全量常驻抓包。<a target="_blank" rel="noopener" href="https://engineering.mercari.com/en/blog/entry/20251218-capturing-network-packets-in-kubernetes/">工程原文</a></li>
+</ul>
+<h3 id="9-状态与日期补记：原型仍是原型"><a href="#9-状态与日期补记：原型仍是原型" class="headerlink" title="9. 状态与日期补记：原型仍是原型"></a>9. 状态与日期补记：原型仍是原型</h3><p><strong>drgn｜12 月 15 日补读。</strong> execution-control issue 仍开放、处于推进中；作者 10 月 28 日提到的实验分支用于探索停止、继续、单步和断点。它与上周的 <code>bpfwalk</code> 遍历 RFC 是两个方向，不能合并成“drgn 已支持生产在线调试”的结论。<a target="_blank" rel="noopener" href="https://github.com/osandov/drgn/issues/626">issue 与作者说明</a></p>
+<p><strong>SREcon27 Americas｜12 月 18 日核验。</strong> 当前 CFP 的提案通知日期是 <strong>12 月 15 日</strong>，不是跟踪记录先前采用的 12 月 12 日；接受邀请及提交材料截止 <strong>2027 年 1 月 6 日</strong>。本页按官方日期修正，不将截止日期变化当作技术成果。<a target="_blank" rel="noopener" href="https://www.usenix.org/conference/srecon27americas/call-for-participation">官方 CFP</a></p>
+<p><strong>其余四项：</strong> Agentic SRE、Android 可观测性、Android／Chromium AI Coding、自演进工作流／Skill 本周均未取得新技术条目；保留历史结论和已有暂停记录，不据此推断上游领域没有变化。</p>
 <p><a id="week-2026-12-11"></a></p>
 <h2 id="2026-12-11：先验证证据和工具，再评价-Agent"><a href="#2026-12-11：先验证证据和工具，再评价-Agent" class="headerlink" title="2026-12-11：先验证证据和工具，再评价 Agent"></a>2026-12-11：先验证证据和工具，再评价 Agent</h2><p>本期汇总 <strong>12 月 5—11 日北京时间 12:00</strong> 已取得的记录，按十组主题补读会议材料、论文与实现讨论。增量来自 LPC／SREcon 跟踪线，其余四条原跟踪没有新技术条目。以下多为 <strong>2026 年 3 月、10 月的材料</strong>，以及更早的工程文章；本周是收录／复读时间，不是这些成果的首发时间。</p>
 <p><strong>最重要的两处口径澄清：</strong> Android 锁竞争报告的 <strong>14% 与 4.7% 来自不同内核和应用集合</strong>，不能画成优化前后；FSC 的 <strong>8.08 ms 是进入冻结的时间，实际暂停约 1.2 秒</strong>。另外，Agent 之间传递完整执行证据，比只传一句自然语言总结更值得优先验证。</p>
@@ -414,6 +444,8 @@
 </ol>
 <p>这组设计的首要价值是让“为什么改、改后是否更好、出了问题如何撤回”都能回答。</p>
 <h2 id="更新记录"><a href="#更新记录" class="headerlink" title="更新记录"></a>更新记录</h2><ul>
+<li><p><strong>2026-12-18：九组补读与修订。</strong> 补入性能正确性、功耗回归、可信加载、GPU 检查点、排障研究、恢复放大和分层遥测；修正会议通知日期。其余四条原跟踪无新技术条目，全部历史和暂停记录保留。</p>
+</li>
 <li><p><strong>2026-12-11：十组补读与修订。</strong> 纳入锁竞争、快照、观测故障与成本、工具接口、回放、Agent 评测和受控操作；区分跟踪日期与原始材料日期。其余四条原跟踪无新技术条目，历史和暂停记录保留。</p>
 </li>
 <li><p><strong>2026-12-04：新增／补录 12 项，深化 2 项。</strong> 纳入 SREcon 及相关评测、回放和 BPF 实现；补齐 SEVBot 讲义，收紧 CoreCapture 上下文保留的表述。全部历史与暂停记录保留。</p>
